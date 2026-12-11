@@ -316,7 +316,7 @@ public class SearchController {
 		// [space query filter] + original query string
 		SanitizedQuery sanitizedQ = SearchUtils.getInstance().sanitizeQueryString("*", req);
 		boolean canList = utils.isDefaultSpacePublic() || utils.isAuthenticated(req);
-		List<Post> questions = canList ? SearchUtils.getInstance().fullQuestionsSearch(sanitizedQ) : Collections.emptyList();
+		List<Post> questions = canList ? SearchUtils.getInstance().latestQuestions(sanitizedQ, CONF.maxItemsPerPage()) : Collections.emptyList();
 		List<Map<String, String>> entriez = new LinkedList<>();
 		Map<String, String> lang = utils.getLang(req);
 		String baseurl = CONF.serverUrl() + CONF.serverContextPath();

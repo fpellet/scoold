@@ -291,6 +291,48 @@ public class ScooldUtilsSearchTest {
 		return queryCaptor.getValue();
 	}
 
+	// ---- latestQuestions (RSS feed) ----
+
+	private ParaClient installMockParaClient() throws Exception {
+		ParaClient pc = mock(ParaClient.class);
+		when(pc.findQuery(anyString(), anyString(), any())).thenReturn(java.util.Collections.emptyList());
+		AvatarRepositoryProxy avatarRepo = mock(AvatarRepositoryProxy.class);
+		when(avatarRepo.getAnonymizedLink(anyString())).thenReturn("");
+		ScooldUtils localUtils = new ScooldUtils(pc, mock(LanguageUtils.class), mock(Emailer.class),
+				avatarRepo, mock(GravatarAvatarGenerator.class));
+		java.lang.reflect.Field instanceField = ScooldUtils.class.getDeclaredField("instance");
+		instanceField.setAccessible(true);
+		instanceField.set(null, localUtils);
+		return pc;
+	}
+
+	@Test
+	public void testLatestQuestions_withoutSpaceFilter_questionsOnlyNewestFirst() throws Exception {
+		ParaClient pc = installMockParaClient();
+		SearchUtils.getInstance().latestQuestions(new SearchUtils.SanitizedQuery("*", "*"), 25);
+
+		org.mockito.ArgumentCaptor<String> queryCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+		org.mockito.ArgumentCaptor<com.erudika.para.core.utils.Pager> pagerCaptor =
+				org.mockito.ArgumentCaptor.forClass(com.erudika.para.core.utils.Pager.class);
+		verify(pc).findQuery(anyString(), queryCaptor.capture(), pagerCaptor.capture());
+		assertEquals("type:(question OR sticky)", queryCaptor.getValue());
+		com.erudika.para.core.utils.Pager pager = pagerCaptor.getValue();
+		assertEquals("timestamp", pager.getSortby());
+		assertTrue(pager.isDesc());
+		assertEquals(25, pager.getLimit());
+	}
+
+	@Test
+	public void testLatestQuestions_withSpaceFilter_prefixKept() throws Exception {
+		ParaClient pc = installMockParaClient();
+		SearchUtils.getInstance().latestQuestions(
+				new SearchUtils.SanitizedQuery("properties.space:\"scooldspace:default\"", "*"), 30);
+
+		org.mockito.ArgumentCaptor<String> queryCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+		verify(pc).findQuery(anyString(), queryCaptor.capture(), any());
+		assertEquals("properties.space:\"scooldspace:default\" AND type:(question OR sticky)", queryCaptor.getValue());
+	}
+
 	@Test
 	public void testFullQuestionsSearch_singleWord_boostedTitleAndBody() throws Exception {
 		String qs = captureSearchQuery("*", "Post");

@@ -259,8 +259,7 @@ public final class SearchUtils {
 		String typeFilter = Config._TYPE + ":(" + String.join(" OR ",
 						Utils.type(Question.class), Utils.type(Sticky.class),
 						Utils.type(Reply.class), Utils.type(Comment.class)) + ")";
-		String spacePrefix = StringUtils.isBlank(sq.queryFilter()) || "*".equals(sq.queryFilter()) ?
-				null : sq.queryFilter();
+		String spacePrefix = spacePrefix(sq);
 		String qs;
 		if (sq.isBrowseAll()) {
 			// "browse all" - no meaningful relevance, so sort by newest-first
@@ -328,6 +327,27 @@ public final class SearchUtils {
 			}
 		}
 		return results;
+	}
+
+	/**
+	 * Lists the most recent questions and sticky posts, newest first, scoped by the
+	 * space filter of the sanitized query. Replies and comments are not searched:
+	 * they would take up slots of the limit and break the chronological order once
+	 * folded into their parent question.
+	 * @param sq the sanitized query, only its space filter is used
+	 * @param limit the maximum number of posts returned
+	 * @return the latest posts, newest first
+	 */
+	public List<Post> latestQuestions(SanitizedQuery sq, int limit) {
+		String typeFilter = Config._TYPE + ":(" + String.join(" OR ",
+						Utils.type(Question.class), Utils.type(Sticky.class)) + ")";
+		String spacePrefix = spacePrefix(sq);
+		String qs = spacePrefix == null ? typeFilter : spacePrefix + " AND " + typeFilter;
+		return paraClient().findQuery("", qs, new Pager(1, Config._TIMESTAMP, true, limit));
+	}
+
+	private static String spacePrefix(SanitizedQuery sq) {
+		return StringUtils.isBlank(sq.queryFilter()) || "*".equals(sq.queryFilter()) ? null : sq.queryFilter();
 	}
 
 	/**
